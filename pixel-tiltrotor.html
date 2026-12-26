@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>像素草海上的双旋翼</title>
-<meta name="claude:search" content="一个纯 2D 像素绘制的伪 3D 飞行小演示。用键盘或触摸驾驶一架切片堆叠的双旋翼飞行器，旋翼气流会吹弯草丝、在溪流上打出水波。可以分层拆开机身、显示风场。关键词：sprite stacking、像素风、草地风场。">
+<meta name="claude:search" content="一个纯 2D 像素绘制的伪 3D 飞行小演示。用键盘或触摸驾驶一架切片堆叠的双旋翼飞行器，旋翼气流会吹弯草丝、在溪流上打出水波。关键词：sprite stacking、像素风、草地风场。">
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -22,8 +22,6 @@ p{margin:0;max-width:760px;text-align:center;color:#9fb0a6}
 <body>
 <div id="stage"><canvas id="c" width="384" height="216" aria-label="像素飞行演示画面"></canvas><canvas id="ui" width="768" height="432" aria-hidden="true"></canvas></div>
 <div class="row">
-<button id="explode" aria-pressed="false">分层拆开 (X)</button>
-<button id="wind" aria-pressed="false">显示风场 (V)</button>
 <button id="fire">开火 (空格)</button>
 <button id="flare">电磁脉冲 (C)</button>
 <button id="bankL" aria-pressed="false">◀ 横移 (Q)</button>
@@ -211,7 +209,7 @@ function onApron(x,y){
   return Math.abs(dx)<B(19)&&dy>0&&dy<B(94)&&hash(x|0,y|0)>(dy-B(60))/B(36); /* 门口土路 */
 }
 const onPad=()=>Math.hypot(craft.x-pad0.x,craft.y-pad0.y)<PAD_R;
-let frame=0,explode=0,wantExplode=false,showWind=false,t=0,spin=0,blades=0;
+let frame=0,t=0,spin=0,blades=0;
 const keys={};let held=0,touch=null,rotors=[];
 
 /* 自然风：方向和强度每隔一阵随机改变，并平滑过渡 */
@@ -968,7 +966,7 @@ function drawLaserAim(cx,cy){
   });
 }
 function fire(){
-  if(downT>0||cooldown>0||craft.z<GROUND+4||explode>.05||weapon==='cannon')return;
+  if(downT>0||cooldown>0||craft.z<GROUND+4||weapon==='cannon')return;
   const c=Math.cos(craft.yaw),s2=Math.sin(craft.yaw);
   if(weapon==='laser'){cooldown=.8;fireLaser();return}
   cooldown=.55;side=-side;
@@ -1181,7 +1179,7 @@ function drawCombatFx(cx,cy){
 }
 /* 瞄准点 */
 function drawReticle(cx,cy){
-  if(weapon==='cannon'||craft.z<GROUND+4||phase!=='fly'||explode>.05)return;
+  if(weapon==='cannon'||craft.z<GROUND+4||phase!=='fly')return;
   if(weapon==='laser'){drawLaserAim(cx,cy);return}
   const q=target(),X=Math.round(q.x-cx),Y=Math.round(q.y-cy);
   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])for(let k=4;k<8;k++)blend(X+dx*k,Y+dy*k,255,236,200,.65);
@@ -2325,7 +2323,7 @@ function drawCraft(cx,cy){
     for(const m of list){
       const ct=Math.cos(m.tilt),st=Math.sin(m.tilt),ca=Math.cos(m.spin||0),sa=Math.sin(m.spin||0);
       for(const p of m.v){
-        if(p.inner&&explode<.05)continue;
+        if(p.inner)continue;
         let x=p.x,y=p.y,z=p.z,nx=p.nx,ny=p.ny,nz=p.nz;
         if(m.spin!==null){x=p.x*ca-p.y*sa;y=p.x*sa+p.y*ca;z=p.z+m.lift;nx=0;ny=0;nz=1}
         const tx=x*ct+z*st,tz=-x*st+z*ct,tnx=nx*ct+nz*st;
@@ -2340,8 +2338,8 @@ function drawCraft(cx,cy){
           }
           continue;
         }
-        const ez=z+explode*Math.floor((z+11)/5.2)*24,h=ez+craft.z+bob;
-        const X=Math.round(ox+rx),Y=Math.round(oy+ry*.8-h*.75),depth=ry*.6+ez*.8;
+        const h=z+craft.z+bob;
+        const X=Math.round(ox+rx),Y=Math.round(oy+ry*.8-h*.75),depth=ry*.6+z*.8;
         const wnx=nx*c-ny*s,wny=nx*s+ny*c;
         let l=.55+.6*Math.max(0,wnx*LIGHT[0]+wny*LIGHT[1]+nz*LIGHT[2]);
         l+=BAYER[(X&3)+(Y&3)*4]*.05;
@@ -2371,7 +2369,7 @@ function drawCraft(cx,cy){
       if(zb[i]>-1e8)continue;
       if(zb[i-1]>-1e8||zb[i+1]>-1e8||zb[i-W]>-1e8||zb[i+W]>-1e8){const q=px[i];px[i]=rgb((q&255)*.35,(q>>8&255)*.36,(q>>16&255)*.46)}
     }
-    if(explode<.05){
+    {
       if(rpm>.05)rotorBlur(c,s,ox,oy,bob);
       if(craft.z<GROUND+5)for(const [wx2,wy2] of [[-5,-3.6],[-5,3.6],[6,-3.6],[6,3.6]]){
         const gx=craft.x+(wx2*c-wy2*s)*K,gy=craft.y+(wx2*s+wy2*c)*K;
@@ -2501,7 +2499,6 @@ function update(dt){
   const tr=phase==='fly'?TILT_RATE:TILT_RATE*2.4; /* 起降过程中引擎转得更快 */
   craft.tilt+=clamp(tiltTo-craft.tilt,-tr*dt,tr*dt);
   updateAttitude(dt,dvx,dvy);
-  explode+=((wantExplode?1:0)-explode)*Math.min(1,dt*3);
   const c=Math.cos(craft.yaw),s=Math.sin(craft.yaw);
   rotors=[-1,1].map(k=>({x:craft.x-s*23*K*k,y:craft.y+c*23*K*k*.8,s:k}));
 }
@@ -2509,17 +2506,13 @@ const cam={x:craft.x-W/2,y:craft.y-H/2-12};
 function render(dt){
   uctx.clearRect(0,0,W*UI,H*UI);
   cam.x+=(craft.x-W/2-cam.x)*Math.min(1,dt*4.5);
-  cam.y+=(craft.y-H/2-12-explode*40-cam.y)*Math.min(1,dt*4.5);
+  cam.y+=(craft.y-H/2-12-cam.y)*Math.min(1,dt*4.5);
   const jolt=shakeAmt*shakeAmt*4,cx=Math.round(cam.x+(Math.random()-.5)*jolt),cy=Math.round(cam.y+(Math.random()-.5)*jolt);
   drawGround(cx,cy);drawBaseGround(cx,cy);drawScorch(cx,cy);drawGrass(cx,cy);drawGlow(cx,cy);
   /* 重新部署后的保护时间里机身闪烁 */
   const hidden=downT>0||(graceT>0&&graceT<2.5&&craftHp===CRAFT_HP&&(t*12|0)%2);
   const body3d=hidden?()=>{}:drawCraft(cx,cy);
   drawTrees(cx,cy,dt);drawFire(cx,cy,1e9);drawHelis(cx,cy);drawPetals(cx,cy,dt);drawDust(cx,cy,dt);drawCombatFx(cx,cy);if(downT<=0)drawReticle(cx,cy);drawHealth(cx,cy);body3d();drawKits(cx,cy);drawHealFx(cx,cy);drawLockWarning(cx,cy);drawEnemyShots(cx,cy);drawEMP(cx,cy);drawTracers(cx,cy);drawLasers(cx,cy);
-  if(showWind)for(let y=8;y<H;y+=16)for(let x=8;x<W;x+=16){
-    const [u,v]=wind(x+cx,y+cy);
-    for(let k=0;k<9;k++)put(Math.round(x+u*k*.22),Math.round(y+v*k*.22),k>6?rgb(255,90,80):rgb(255,255,255));
-  }
   drawCraftHealth();drawBaseHud(cx,cy);drawBaseText();
   if(downT>0&&!over)pxText(tr('机体损毁 · 重新部署中','Aircraft down · redeploying'),W/2,H/2-9,[255,255,255],14,'center');
   if(shopOpen){flashBuy-=1/60;drawShop()}else if(over)drawOver();
@@ -2529,14 +2522,12 @@ function render(dt){
 /* ---------- 操作 ---------- */
 const $=id=>document.getElementById(id);
 function press(id,v){$(id).setAttribute('aria-pressed',v)}
-function toggleX(){wantExplode=!wantExplode;press('explode',wantExplode)}
-function toggleV(){showWind=!showWind;press('wind',showWind)}
 $('gust').onclick=newWind;$('lang').onclick=e=>{toggleLang();e.target.blur()};
 function applyLang(){
   document.documentElement.lang=tr('zh-CN','en');
   document.title=tr('像素草海上的双旋翼','Tiltrotor over a Pixel Meadow');
   cv.setAttribute('aria-label',tr('像素飞行演示画面','Pixel flight game'));
-  for(const [id,zh,en] of [['explode','分层拆开 (X)','Explode view (X)'],['wind','显示风场 (V)','Show wind (V)'],['fire','开火 (空格)','Fire (Space)'],
+  for(const [id,zh,en] of [['fire','开火 (空格)','Fire (Space)'],
     ['flare','电磁脉冲 (C)','EMP (C)'],['bankL','◀ 横移 (Q)','◀ Strafe (Q)'],['bankR','横移 (E) ▶','Strafe (E) ▶'],['gust','换风向','Change wind'],['lang','English (L)','中文 (L)']])$(id).textContent=tr(zh,en);
   document.querySelector('p').innerHTML=tr(HELP_ZH,HELP_EN);
 }
@@ -2554,7 +2545,7 @@ addEventListener('keydown',e=>{
   if(over){if(k==='enter'){e.preventDefault();restart()}return}
   if(shopOpen){e.preventDefault();shopKey(k,e.repeat);return}
   if(k==='b'){if(phase==='ground'&&onPad())openShop();return}
-  if(k===' '){e.preventDefault();keys[' ']=true;if(!e.repeat)fire()}else if(k==='c'){if(!e.repeat)fireEMP()}else if(k==='f'){if(!e.repeat)toggleLanding()}else if(k==='x'){if(!e.repeat)toggleX()}else if(k==='v'){if(!e.repeat)toggleV()}
+  if(k===' '){e.preventDefault();keys[' ']=true;if(!e.repeat)fire()}else if(k==='c'){if(!e.repeat)fireEMP()}else if(k==='f'){if(!e.repeat)toggleLanding()}
   else if(['w','a','s','d','q','e','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){
     keys[k]=true;e.preventDefault();
   }
