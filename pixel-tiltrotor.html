@@ -2371,7 +2371,8 @@ function drawCraft(cx,cy){
     }
     {
       if(rpm>.05)rotorBlur(c,s,ox,oy,bob);
-      if(craft.z<GROUND+5)for(const [wx2,wy2] of [[-5,-3.6],[-5,3.6],[6,-3.6],[6,3.6]]){
+      /* 只有野外降落时轮子才陷在草里，停机坪和院内不长草 */
+      if(craft.z<GROUND+5&&!onApron(craft.x,craft.y))for(const [wx2,wy2] of [[-5,-3.6],[-5,3.6],[6,-3.6],[6,3.6]]){
         const gx=craft.x+(wx2*c-wy2*s)*K,gy=craft.y+(wx2*s+wy2*c)*K;
         for(let i=0;i<11;i++)blade1(gx+(hash(i,wx2+9)-.5)*9,gy+hash(wy2+9,i)*3,2+(hash(i,i+3)*3|0),hash(i,7),.85,cx,cy);
       }
